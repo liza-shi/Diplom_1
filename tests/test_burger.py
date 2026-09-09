@@ -1,104 +1,131 @@
 import pytest
 from unittest.mock import Mock
+
 from praktikum.burger import Burger
+from praktikum.bun import Bun
+from praktikum.ingredient import Ingredient
 
-def test_burger_init_bun_is_none_and_ingredients_empty():
-    burger = Burger()
 
-    assert burger.bun is None
-    assert burger.ingredients == []
+class TestBurger:
 
-def test_set_buns_sets_bun():
-    burger = Burger()
-    bun_mock = Mock()
-    burger.set_buns(bun_mock)
+    def test_set_buns_bun_price_used_in_burger_price(self):
+        burger = Burger()
+        bun_mock = Mock(spec=Bun)
+        bun_mock.get_price.return_value = 100
 
-    assert burger.bun == bun_mock
+        burger.set_buns(bun_mock)
 
-def test_add_ingredient_adds_ingredient():
-    burger = Burger()
-    ingredient_mock = Mock()
-    burger.add_ingredient(ingredient_mock)
+        assert burger.get_price() == 200
 
-    assert burger.ingredients == [ingredient_mock]
+    def test_add_ingredient_ingredient_price_added_to_burger_price(self):
+        burger = Burger()
 
-def test_remove_ingredient_removes_ingredient_by_index():
-    burger = Burger()
-    ingredient_1 = Mock()
-    ingredient_2 = Mock()
-    ingredient_3 = Mock()
+        bun_mock = Mock(spec=Bun)
+        bun_mock.get_price.return_value = 100
 
-    burger.ingredients = [ingredient_1, ingredient_2, ingredient_3]
-    burger.remove_ingredient(1)
+        ingredient_mock = Mock(spec=Ingredient)
+        ingredient_mock.get_price.return_value = 50
 
-    assert burger.ingredients == [ingredient_1, ingredient_3]
+        burger.set_buns(bun_mock)
+        burger.add_ingredient(ingredient_mock)
 
-@pytest.mark.parametrize('index, new_index, expected_order',
-    [
-        (0, 2, [1, 2, 0]),
-        (2, 0, [2, 0, 1]),
-        (0, 1, [1, 0, 2]),
-    ]
-)
+        assert burger.get_price() == 250
 
-def test_move_ingredient_moves_ingredient_to_new_index(index, new_index, expected_order):
-    burger = Burger()
-    ingredients = [Mock(), Mock(), Mock()]
-    burger.ingredients = ingredients.copy()
-    burger.move_ingredient(index, new_index)
+    def test_remove_ingredient_removed_ingredient_not_in_price(self):
+        burger = Burger()
 
-    assert burger.ingredients == [ingredients[i] for i in expected_order]
+        bun_mock = Mock(spec=Bun)
+        bun_mock.get_price.return_value = 100
 
-def test_get_price_returns_total_price():
-    burger = Burger()
+        ingredient_1 = Mock(spec=Ingredient)
+        ingredient_1.get_price.return_value = 50
 
-    bun_mock = Mock()
-    bun_mock.get_price.return_value = 100
+        ingredient_2 = Mock(spec=Ingredient)
+        ingredient_2.get_price.return_value = 75
 
-    ingredient_1 = Mock()
-    ingredient_1.get_price.return_value = 50
+        burger.set_buns(bun_mock)
+        burger.add_ingredient(ingredient_1)
+        burger.add_ingredient(ingredient_2)
 
-    ingredient_2 = Mock()
-    ingredient_2.get_price.return_value = 75
+        burger.remove_ingredient(0)
 
-    burger.set_buns(bun_mock)
-    burger.add_ingredient(ingredient_1)
-    burger.add_ingredient(ingredient_2)
+        assert burger.get_price() == 275
 
-    result = burger.get_price()
+    @pytest.mark.parametrize('index, new_index, expected_order', [(0, 2, ['two', 'three', 'one']), (2, 0, ['three', 'one', 'two']), (0, 1, ['two', 'one', 'three'])])
+    def test_move_ingredient_changes_ingredient_order(self, index, new_index, expected_order):
+        burger = Burger()
 
-    assert result == 325
+        bun_mock = Mock(spec=Bun)
+        bun_mock.get_name.return_value = 'black bun'
+        bun_mock.get_price.return_value = 0
 
-def test_get_receipt_returns_correct_receipt():
-    burger = Burger()
+        ingredients = []
 
-    bun_mock = Mock()
-    bun_mock.get_name.return_value = 'black bun'
-    bun_mock.get_price.return_value = 100
+        for name in ['one', 'two', 'three']:
+            ingredient = Mock(spec=Ingredient)
+            ingredient.get_type.return_value = 'FILLING'
+            ingredient.get_name.return_value = name
+            ingredient.get_price.return_value = 0
+            ingredients.append(ingredient)
 
-    ingredient_1 = Mock()
-    ingredient_1.get_type.return_value = 'SAUCE'
-    ingredient_1.get_name.return_value = 'sour cream'
-    ingredient_1.get_price.return_value = 50
+        burger.set_buns(bun_mock)
 
-    ingredient_2 = Mock()
-    ingredient_2.get_type.return_value = 'FILLING'
-    ingredient_2.get_name.return_value = 'cutlet'
-    ingredient_2.get_price.return_value = 75
+        for ingredient in ingredients:
+            burger.add_ingredient(ingredient)
 
-    burger.set_buns(bun_mock)
-    burger.add_ingredient(ingredient_1)
-    burger.add_ingredient(ingredient_2)
+        burger.move_ingredient(index, new_index)
 
-    result = burger.get_receipt()
+        receipt = burger.get_receipt()
+        ingredient_lines = receipt.splitlines()[1:4]
 
-    expected_receipt = (
-        '(==== black bun ====)\n'
-        '= sauce sour cream =\n'
-        '= filling cutlet =\n'
-        '(==== black bun ====)\n'
-        '\n'
-        'Price: 325'
-    )
+        assert ingredient_lines == [f'= filling {name} =' for name in expected_order]
 
-    assert result == expected_receipt
+    def test_get_price_returns_total_price(self):
+        burger = Burger()
+
+        bun_mock = Mock(spec=Bun)
+        bun_mock.get_price.return_value = 100
+
+        ingredient_1 = Mock(spec=Ingredient)
+        ingredient_1.get_price.return_value = 50
+
+        ingredient_2 = Mock(spec=Ingredient)
+        ingredient_2.get_price.return_value = 75
+
+        burger.set_buns(bun_mock)
+        burger.add_ingredient(ingredient_1)
+        burger.add_ingredient(ingredient_2)
+
+        assert burger.get_price() == 325
+
+    def test_get_receipt_returns_correct_receipt(self):
+        burger = Burger()
+
+        bun_mock = Mock(spec=Bun)
+        bun_mock.get_name.return_value = 'black bun'
+        bun_mock.get_price.return_value = 100
+
+        ingredient_1 = Mock(spec=Ingredient)
+        ingredient_1.get_type.return_value = 'SAUCE'
+        ingredient_1.get_name.return_value = 'sour cream'
+        ingredient_1.get_price.return_value = 50
+
+        ingredient_2 = Mock(spec=Ingredient)
+        ingredient_2.get_type.return_value = 'FILLING'
+        ingredient_2.get_name.return_value = 'cutlet'
+        ingredient_2.get_price.return_value = 75
+
+        burger.set_buns(bun_mock)
+        burger.add_ingredient(ingredient_1)
+        burger.add_ingredient(ingredient_2)
+
+        expected_receipt = (
+            '(==== black bun ====)\n'
+            '= sauce sour cream =\n'
+            '= filling cutlet =\n'
+            '(==== black bun ====)\n'
+            '\n'
+            'Price: 325'
+        )
+
+        assert burger.get_receipt() == expected_receipt
